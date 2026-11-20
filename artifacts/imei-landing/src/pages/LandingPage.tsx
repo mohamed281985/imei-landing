@@ -539,7 +539,9 @@ export default function LandingPage() {
               <div className="h-2 bg-secondary absolute top-0 left-0 right-0"></div>
               <CardHeader className="text-center pb-6 md:pb-8 pt-6 md:pt-8">
                 <CardTitle className="text-xl md:text-2xl font-bold text-[#0D2137]">خطة جولد</CardTitle>
-                <div className="mt-3 md:mt-4 text-3xl md:text-4xl font-black text-secondary">Premium+</div>
+                <div className="mt-3 md:mt-4 text-3xl md:text-4xl font-black text-secondary">
+                  30 جنيه <span className="text-base md:text-lg font-semibold">شهريًا</span>
+                </div>
               </CardHeader>
               <CardContent className="flex-1">
                 <ul className="space-y-2 md:space-y-3 text-sm md:text-sm font-medium">
@@ -563,7 +565,9 @@ export default function LandingPage() {
               <div className="h-2 bg-gray-400 absolute top-0 left-0 right-0"></div>
               <CardHeader className="text-center pb-6 md:pb-8 pt-6 md:pt-8">
                 <CardTitle className="text-xl md:text-2xl font-bold text-gray-800">خطة سيلفر</CardTitle>
-                <div className="mt-3 md:mt-4 text-3xl md:text-4xl font-black text-gray-600">Premium</div>
+                <div className="mt-3 md:mt-4 text-3xl md:text-4xl font-black text-gray-600">
+                  22 جنيه <span className="text-base md:text-lg font-semibold">شهريًا</span>
+                </div>
               </CardHeader>
               <CardContent className="flex-1">
                 <ul className="space-y-2 md:space-y-3 text-sm">
