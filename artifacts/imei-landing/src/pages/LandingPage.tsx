@@ -506,7 +506,7 @@ export default function LandingPage() {
         <div className="container mx-auto px-4">
           <div className="text-center mb-12 md:mb-16">
             <h2 className="text-2xl md:text-3xl lg:text-4xl font-black text-[#0D2137] mb-3 md:mb-4">اختر الباقة المناسبة لك</h2>
-            <p className="text-base md:text-lg text-muted-foreground">خطط مرنة تناسب احتياجاتك للحماية الكاملة</p>
+            <p className="text-base md:text-lg text-muted-foreground">باقات مرنة للاستخدام الشخصي، تناسب احتياجاتك للحماية الكاملة</p>
           </div>
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 max-w-6xl mx-auto">
