@@ -46,14 +46,11 @@ declare global {
   }
 }
 
-const PUBLIC_API_BASE = "https://imei-safe.me";
+const PUBLIC_API_BASE = "https://imeisafe.me";
 
-function getFoundApiUrls(token: string, suffix = "") {
+function getFoundApiUrl(token: string, suffix = "") {
   const encodedToken = encodeURIComponent(token);
-  const sameOriginUrl = `/api/found/${encodedToken}${suffix}`;
-  const publicUrl = `${PUBLIC_API_BASE}/api/found/${encodedToken}${suffix}`;
-
-  return sameOriginUrl === publicUrl ? [publicUrl] : [sameOriginUrl, publicUrl];
+  return `${PUBLIC_API_BASE}/api/found/${encodedToken}${suffix}`;
 }
 
 export default function FoundPhone() {
@@ -127,50 +124,37 @@ export default function FoundPhone() {
     const controller = new AbortController();
 
     const loadFoundData = async () => {
-      let lastError: Error | null = null;
-      const urls = getFoundApiUrls(token);
+      const url = getFoundApiUrl(token);
 
-      for (let index = 0; index < urls.length; index++) {
-        const url = urls[index];
-        try {
-          const response = await fetch(url, {
-            method: "GET",
-            signal: controller.signal,
-          });
+      const response = await fetch(url, {
+        method: "GET",
+        signal: controller.signal,
+      });
 
-          if (!response.ok) {
-            if (response.status === 404 && index < urls.length - 1) {
-              continue;
-            }
+      if (!response.ok) {
+        if (response.status === 404) {
+          throw new Error("not-found");
+        }
 
-            const json = await response.json().catch(() => null) as { message?: string; error?: string } | null;
-            throw new Error(json?.message || json?.error || (response.status === 404 ? "not-found" : "network-error"));
-          }
+        const json = await response.json().catch(() => null) as { message?: string; error?: string } | null;
+        throw new Error(json?.message || json?.error || "network-error");
+      }
 
-          const json: FoundResponse = await response.json();
-          setData(json);
+      const json: FoundResponse = await response.json();
+      setData(json);
 
-          if (json.success) {
-            if (json.reported === true) {
-              setStatus("reported");
-              return;
-            }
-            if (json.reported === false) {
-              setStatus("safe");
-              return;
-            }
-          }
-
-          throw new Error(json.message || "not-found");
-        } catch (error) {
-          if (error instanceof DOMException && error.name === "AbortError") {
-            throw error;
-          }
-          lastError = error instanceof Error ? error : new Error("network-error");
+      if (json.success) {
+        if (json.reported === true) {
+          setStatus("reported");
+          return;
+        }
+        if (json.reported === false) {
+          setStatus("safe");
+          return;
         }
       }
 
-      throw lastError || new Error("network-error");
+      throw new Error(json.message || "not-found");
     };
 
     loadFoundData()
@@ -226,29 +210,18 @@ export default function FoundPhone() {
     setContactStatus("sending");
 
     try {
-      let result: { success?: boolean; message?: string } = {};
-      let responseOk = false;
-      const urls = getFoundApiUrls(token, "/contact");
+      const response = await fetch(getFoundApiUrl(token, "/contact"), {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          finderPhone: normalizedFinderPhone,
+          captchaToken,
+        }),
+      });
 
-      for (let index = 0; index < urls.length; index++) {
-        const response = await fetch(urls[index], {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            finderPhone: normalizedFinderPhone,
-            captchaToken,
-          }),
-        });
-
-        result = await response.json().catch(() => ({}));
-        responseOk = response.ok && result.success !== false;
-        if (responseOk) break;
-        if (response.status === 404 && index < urls.length - 1) continue;
-        throw new Error(result.message || "تعذر إرسال الإشعار إلى المالك");
-      }
-
-      if (!responseOk) {
+      const result: { success?: boolean; message?: string } = await response.json().catch(() => ({}));
+      if (!response.ok || result.success === false) {
         throw new Error(result.message || "تعذر إرسال الإشعار إلى المالك");
       }
 
