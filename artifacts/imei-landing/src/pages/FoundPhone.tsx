@@ -46,9 +46,30 @@ declare global {
   }
 }
 
+const PUBLIC_API_BASE = "https://imei-safe.me";
+
+function getFoundApiUrls(token: string, suffix = "") {
+  const encodedToken = encodeURIComponent(token);
+  const sameOriginUrl = `/api/found/${encodedToken}${suffix}`;
+  const publicUrl = `${PUBLIC_API_BASE}/api/found/${encodedToken}${suffix}`;
+
+  return sameOriginUrl === publicUrl ? [publicUrl] : [sameOriginUrl, publicUrl];
+}
+
 export default function FoundPhone() {
   const [match, params] = useRoute("/found/:token");
-  const token = params?.token;
+  const token = useMemo(() => {
+    const rawToken = params?.token?.trim();
+    if (!rawToken) return "";
+
+    try {
+      const decodedToken = decodeURIComponent(rawToken);
+      const urlMatch = decodedToken.match(/\/found\/([^/?#]+)/);
+      return urlMatch?.[1] || decodedToken;
+    } catch {
+      return rawToken;
+    }
+  }, [params?.token]);
   const [status, setStatus] = useState<"loading" | "error" | "not-found" | "safe" | "reported">("loading");
   const [data, setData] = useState<FoundResponse | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>("");
@@ -105,35 +126,54 @@ export default function FoundPhone() {
 
     const controller = new AbortController();
 
-    fetch(`https://imei-safe.me/api/found/${encodeURIComponent(token)}`, {
-      method: "GET",
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) {
-          if (response.status === 404) {
-            throw new Error("not-found");
+    const loadFoundData = async () => {
+      let lastError: Error | null = null;
+      const urls = getFoundApiUrls(token);
+
+      for (let index = 0; index < urls.length; index++) {
+        const url = urls[index];
+        try {
+          const response = await fetch(url, {
+            method: "GET",
+            signal: controller.signal,
+          });
+
+          if (!response.ok) {
+            if (response.status === 404 && index < urls.length - 1) {
+              continue;
+            }
+
+            const json = await response.json().catch(() => null) as { message?: string; error?: string } | null;
+            throw new Error(json?.message || json?.error || (response.status === 404 ? "not-found" : "network-error"));
           }
-          const text = await response.text();
-          throw new Error(text || "network-error");
-        }
 
-        const json: FoundResponse = await response.json();
-        setData(json);
+          const json: FoundResponse = await response.json();
+          setData(json);
 
-        // تعديل: التحقق من حالة الهاتف بشكل صحيح
-        if (json.success) {
-          if (json.reported === true) {
-            setStatus("reported");
-            return;
-          } else if (json.reported === false) {
-            setStatus("safe");
-            return;
+          if (json.success) {
+            if (json.reported === true) {
+              setStatus("reported");
+              return;
+            }
+            if (json.reported === false) {
+              setStatus("safe");
+              return;
+            }
           }
-        }
 
-        throw new Error(json.message || "not-found");
-      })
+          throw new Error(json.message || "not-found");
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") {
+            throw error;
+          }
+          lastError = error instanceof Error ? error : new Error("network-error");
+        }
+      }
+
+      throw lastError || new Error("network-error");
+    };
+
+    loadFoundData()
       .catch((error) => {
         if (error.name === "AbortError") {
           return;
@@ -186,19 +226,29 @@ export default function FoundPhone() {
     setContactStatus("sending");
 
     try {
-      const response = await fetch(`https://imei-safe.me/api/found/${encodeURIComponent(token)}/contact`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          finderPhone: normalizedFinderPhone,
-          captchaToken,
-        }),
-      });
+      let result: { success?: boolean; message?: string } = {};
+      let responseOk = false;
+      const urls = getFoundApiUrls(token, "/contact");
 
-      const result: { success?: boolean; message?: string } = await response.json().catch(() => ({}));
+      for (let index = 0; index < urls.length; index++) {
+        const response = await fetch(urls[index], {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            finderPhone: normalizedFinderPhone,
+            captchaToken,
+          }),
+        });
 
-      if (!response.ok || result.success === false) {
+        result = await response.json().catch(() => ({}));
+        responseOk = response.ok && result.success !== false;
+        if (responseOk) break;
+        if (response.status === 404 && index < urls.length - 1) continue;
+        throw new Error(result.message || "تعذر إرسال الإشعار إلى المالك");
+      }
+
+      if (!responseOk) {
         throw new Error(result.message || "تعذر إرسال الإشعار إلى المالك");
       }
 
