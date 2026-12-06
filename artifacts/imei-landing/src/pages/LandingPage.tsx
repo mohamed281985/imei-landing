@@ -22,6 +22,7 @@ import checkBefore from "@assets/file_000000007fc872469719a458b4803be1_178126933
 export default function LandingPage() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [storeReferralCode, setStoreReferralCode] = useState("");
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
@@ -29,8 +30,49 @@ export default function LandingPage() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const referralCode = (params.get("ref") || params.get("store_code") || "").trim().slice(0, 128);
+    if (referralCode) setStoreReferralCode(referralCode);
+  }, []);
+
+  const playStoreUrl = new URL("https://play.google.com/store/apps/details");
+  playStoreUrl.searchParams.set("id", "com.imeisafe.app");
+  if (storeReferralCode) {
+    playStoreUrl.searchParams.set("referrer", `store_code=${storeReferralCode}`);
+  }
+  const playStoreLink = playStoreUrl.toString();
+  const isAndroid = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+  const referralOpenLink = isAndroid && storeReferralCode
+    ? `intent://ref/${encodeURIComponent(storeReferralCode)}#Intent;scheme=myapp;package=com.imeisafe.app;S.browser_fallback_url=${encodeURIComponent(playStoreLink)};end`
+    : playStoreLink;
+
   return (
     <div className="min-h-screen bg-background font-sans overflow-x-hidden" dir="rtl">
+      {storeReferralCode && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 px-4">
+          <section className="w-full max-w-md rounded-3xl bg-white p-7 text-center shadow-2xl">
+            <img src={imeiLogo} alt="IMEI Logo" className="mx-auto mb-4 h-16 object-contain" />
+            <h1 className="text-2xl font-black text-slate-900">إحالة متجر</h1>
+            <p className="mt-2 text-sm font-medium leading-7 text-slate-600">
+              افتح التطبيق لتسجيل الهاتف، أو نزّله من Google Play وسيتم حفظ رمز إحالة المتجر تلقائيًا.
+            </p>
+            <a
+              href={referralOpenLink}
+              className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-5 py-3 font-bold text-white"
+            >
+              {isAndroid ? "فتح التطبيق أو Google Play" : "فتح Google Play"}
+            </a>
+            <button
+              type="button"
+              onClick={() => setStoreReferralCode("")}
+              className="mt-4 text-sm font-semibold text-slate-500 underline"
+            >
+              متابعة إلى الموقع
+            </button>
+          </section>
+        </div>
+      )}
       {/* 1. Navbar */}
       <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? "bg-white/80 backdrop-blur-md shadow-sm" : "bg-transparent"}`}>
         <div className="container mx-auto px-4 lg:px-8">
